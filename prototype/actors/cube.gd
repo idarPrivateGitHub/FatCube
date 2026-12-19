@@ -1,0 +1,124 @@
+extends CharacterBody2D
+
+signal size_changed(side: float)
+
+@export_range(100, 700, 10) var move_speed := 350.0
+@export var jump_speed := 735.0
+@export var gravity := 1730.0
+@export var growth_per_pixel := 0.12
+const START := 48.0
+const GRACE := 0.105
+
+var side := START
+var direction := 0.0
+var immunity := 0.0
+var _queued_jump := 0.0
+var _grace := 0.0
+var _turn := 0.0
+var _facing := 1
+var _pending := 0.0
+var _pulse := 0.0
+var _box := RectangleShape2D.new()
+
+
+func _ready() -> void:
+	var collider := CollisionShape2D.new()
+	_box.size = Vector2.ONE * side
+	collider.shape = _box
+	add_child(collider)
+
+
+func request_jump() -> void:
+	_queued_jump = GRACE
+
+
+func bounce() -> void:
+	velocity.y = -jump_speed * 0.76
+	_grace = 0.0
+
+
+func eat(diameter: float) -> void:
+	_pending += diameter * growth_per_pixel
+	_pulse = 0.18
+	_apply_growth()
+
+
+func _apply_growth() -> void:
+	if _pending <= 0:
+		return
+	# Keep feet planted. At a wall, expand away from it instead of embedding.
+	var half := _pending / 2
+	var query := PhysicsShapeQueryParameters2D.new()
+	var future := RectangleShape2D.new()
+	future.size = Vector2.ONE * (side + _pending - 0.05)
+	query.shape = future
+	query.exclude = [get_rid()]
+	for shift in [0.0, half, -half]:
+		var center := position + Vector2(shift, -half)
+		query.transform = Transform2D(0, center)
+		if get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
+			position = center
+			side += _pending
+			_pending = 0.0
+			_box.size = Vector2.ONE * side
+			size_changed.emit(side)
+			return
+
+
+func hurt(from_x: float) -> void:
+	if immunity > 0:
+		return
+	immunity = 1.3
+	velocity = Vector2(-340 if position.x <= from_x else 340, -380)
+	_pending = 0.0
+	side = maxf(START, side - 10)
+	_box.size = Vector2.ONE * side
+	size_changed.emit(side)
+
+
+func _physics_process(delta: float) -> void:
+	_apply_growth()
+	immunity = maxf(0, immunity - delta)
+	_pulse = maxf(0, _pulse - delta)
+	_grace = GRACE if is_on_floor() else _grace - delta
+	if immunity < 1.08:
+		velocity.x = move_toward(velocity.x, direction * move_speed, delta * 3200)
+	velocity.y += gravity * delta
+	if _queued_jump > 0 and _grace > 0:
+		velocity.y = -jump_speed
+		_grace = 0
+		_queued_jump = 0
+	_queued_jump -= delta
+	move_and_slide()
+	if absf(velocity.x) > 1:
+		_facing = signi(int(velocity.x))
+	if is_on_floor():
+		_turn += velocity.x * delta / side * PI / 2
+		if absf(velocity.x) < 1:
+			_turn = move_toward(_turn, snappedf(_turn, PI / 2), delta * 12)
+	else:
+		_turn += _facing * delta * 8.0
+	queue_redraw()
+
+
+func _draw() -> void:
+	if immunity > 0 and int(immunity * 12) % 2:
+		return
+	var r := side / 2
+	var stretch := absf(sin(_turn)) + absf(cos(_turn))
+	var offset := Vector2.UP * r * (stretch - 1) if is_on_floor() else Vector2.ZERO
+	draw_set_transform(offset, _turn, Vector2.ONE * side / START)
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(9)
+	style.set_border_width_all(3)
+	style.border_color = Color("202249")
+	style.bg_color = Color("ff6456")
+	draw_style_box(style, Rect2(-24, -24, 48, 48))
+	draw_line(Vector2(-13, -16), Vector2(10, -16), Color("ffaa74"), 4)
+	draw_set_transform(offset, 0, Vector2.ONE * side / START)
+	for x in [-8, 8]:
+		draw_circle(Vector2(x, -3), 5, Color.WHITE)
+		draw_circle(Vector2(x + _facing * 1.6, -3), 2.8, Color("201c40"))
+	draw_arc(Vector2(0, 3), 6, 0.2, PI - 0.2, 12, Color("201c40"), 2.5, true)
+	if _pulse > 0:
+		draw_arc(Vector2.ZERO, 48 - _pulse * 110, 0, TAU, 36, Color(1, 1, 1, _pulse * 5), 3)
