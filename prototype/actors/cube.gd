@@ -126,14 +126,20 @@ func _draw() -> void:
 	var style := StyleBoxFlat.new()
 	style.set_corner_radius_all(9)
 	style.set_border_width_all(3)
-	style.border_color = Color("202249")
-	style.bg_color = Color("ff6456")
+	style.border_color = Color("291833")
+	style.bg_color = Color("bb254a")
 	draw_style_box(style, Rect2(-24, -24, 48, 48))
-	draw_line(Vector2(-13, -16), Vector2(10, -16), Color("ffaa74"), 4)
-	draw_set_transform_matrix(pose)
-	for x in [-8, 8]:
-		draw_circle(Vector2(x, -3), 5, Color.WHITE)
-		draw_circle(Vector2(x + _facing * 1.6, -3), 2.8, Color("201c40"))
-	draw_arc(Vector2(0, 3), 6, 0.2, PI - 0.2, 12, Color("201c40"), 2.5, true)
+	style.bg_color = Color("ff543c")
+	style.set_border_width_all(0)
+	draw_style_box(style, Rect2(-21, -21, 39, 36))
+	draw_colored_polygon(PackedVector2Array([Vector2(-20, -13), Vector2(-14, -20),
+			Vector2(11, -20), Vector2(-20, 9)]), Color("ff8951"))
+	draw_polyline(PackedVector2Array([Vector2(-16, -6), Vector2(-16, -14),
+			Vector2(-13, -16), Vector2(-4, -16)]), Color("ffe799"), 3, true)
+	draw_line(Vector2(5, 18), Vector2(14, 18), Color("fb7065"), 2)
 	if _pulse > 0:
+		draw_set_transform_matrix(pose)
 		draw_arc(Vector2.ZERO, 48 - _pulse * 110, 0, TAU, 36, Color(1, 1, 1, _pulse * 5), 3)
+		for i in 8:
+			var ray := Vector2.RIGHT.rotated(i * TAU / 8)
+			draw_line(ray * (60 - _pulse * 160), ray * (60 - _pulse * 100), Color("ffdf76"), 2)

@@ -5,7 +5,8 @@ const Monster = preload("res://actors/monster.gd")
 const Cube = preload("res://actors/cube.gd")
 const HUD = preload("res://ui/hud.gd")
 const FLOOR := 546
-const GOAL := 6740
+const Mine = preload("res://levels/mine.gd")
+const GOAL := 14500
 const END := GOAL + 300
 const STEPS := [
 	Rect2(4460, 446, 245, 100), Rect2(4705, 336, 220, 210),
@@ -13,7 +14,8 @@ const STEPS := [
 	Rect2(5445, 322, 205, 224), Rect2(5650, 446, 200, 100),
 ]
 const WALLS := [
-	Rect2(0, FLOOR, END, 600),
+	Rect2(0, FLOOR, Mine.DROP, 1600),
+	Rect2(Mine.EXIT, FLOOR, END - Mine.EXIT, 1600),
 	Rect2(535, 464, 94, 82), Rect2(1210, 438, 108, 108),
 	Rect2(2040, 422, 102, 124), Rect2(2660, 454, 85, 92),
 	Rect2(3390, 428, 108, 118), Rect2(3900, 448, 90, 98),
@@ -28,6 +30,12 @@ const LEDGES := [
 
 @onready var cube: Cube = $Cube
 @onready var hud: HUD = $Interface/HUD
+@onready var machines := $Machinery
+var riding := false
+var surfaced := false
+var _ride_time := 0.0
+var _ride_start := 0.0
+var _depth := 0.0
 var collected := 0
 var total := 0
 var finished := false
@@ -39,6 +47,10 @@ func _ready() -> void:
 	for rect in WALLS + STEPS:
 		_solid(rect)
 	for rect in LEDGES:
+		_solid(rect, true)
+	for rect in Mine.ROCKS:
+		_solid(rect)
+	for rect in Mine.BRIDGES:
 		_solid(rect, true)
 	_solid(Rect2(-80, -500, 80, 1100))
 	_solid(Rect2(END, -500, 80, 1100))
@@ -71,6 +83,22 @@ func _ready() -> void:
 	_add_food(5750, 382, Food.Kind.CIRCLE, 34)
 	_add_food(6200, 344, Food.Kind.CUBE, 48)
 	_add_food(6510, 394, Food.Kind.STAR, 56)
+	_add_food(7200, 874, Food.Kind.CIRCLE, 78)
+	_add_food(7440, 1320, Food.Kind.CUBE, 90)
+	_add_food(7740, 1570, Food.Kind.TRAPEZOID, 62)
+	_add_food(8060, 1485, Food.Kind.STAR, 96)
+	_add_food(8470, 1450, Food.Kind.CYLINDER, 84)
+	_add_food(8900, 1330, Food.Kind.CUBE, 102)
+	_add_food(9530, 1550, Food.Kind.CIRCLE, 56)
+	_add_food(9880, 1470, Food.Kind.STAR, 110)
+	_add_food(10280, 1440, Food.Kind.TRAPEZOID, 86)
+	_add_food(10620, 1340, Food.Kind.CYLINDER, 76)
+	_add_food(11020, 1260, Food.Kind.STAR, 120)
+	_add_food(11530, 1500, Food.Kind.CIRCLE, 60)
+	_add_food(12040, 1485, Food.Kind.CUBE, 96)
+	_add_food(12400, 1430, Food.Kind.CYLINDER, 78)
+	_add_food(12800, 1490, Food.Kind.STAR, 112)
+	_add_food(13110, 1560, Food.Kind.CIRCLE, 52)
 	total = food.size()
 	for bounds in [Vector2(795, 1015), Vector2(1485, 1800), Vector2(2260, 2490),
 			Vector2(2890, 3220), Vector2(3600, 3790)]:
@@ -78,6 +106,12 @@ func _ready() -> void:
 	_patrol(Vector2(5110, 5395), STEPS[2].position.y, 155)
 	_patrol(Vector2(5910, 6060), FLOOR, 165)
 	_patrol(Vector2(6350, 6630), FLOOR, 195)
+	_patrol(Vector2(7690, 7900), Mine.BOTTOM, 160)
+	_patrol(Vector2(8660, 9070), Mine.BOTTOM, 205)
+	_patrol(Vector2(9510, 9740), Mine.BOTTOM, 180)
+	_patrol(Vector2(10900, 11120), 1426, 150)
+	_patrol(Vector2(11610, 11860), Mine.BOTTOM, 218)
+	_patrol(Vector2(12580, 12700), Mine.BOTTOM, 180)
 	hud.jump.connect(cube.request_jump)
 	hud.restart.connect(_restart)
 	cube.size_changed.connect(_update_size)
@@ -126,13 +160,17 @@ func _restart() -> void:
 func _physics_process(delta: float) -> void:
 	if finished:
 		return
+	if riding:
+		_ride(delta)
+		_track_camera()
+		return
 	cube.direction = hud.axis()
 	var half := cube.side / 2
 	var bounds := Rect2(cube.position - Vector2.ONE * half, Vector2.ONE * cube.side)
 	for item in food:
 		if bounds.grow(item.diameter * 0.45).has_point(item.position):
 			cube.eat(item.diameter)
-			$Pickup.pitch_scale = remap(item.diameter, 28, 56, 1.18, 0.9)
+			$Pickup.pitch_scale = remap(item.diameter, 28, 120, 1.18, 0.72)
 			$Pickup.play()
 			collected += 1
 			hud.collected = collected
@@ -151,26 +189,62 @@ func _physics_process(delta: float) -> void:
 			break
 		cube.hurt(enemy.position.x)
 
-	var width := get_viewport_rect().size.x
-	var center := clampf(cube.position.x + width * 0.19, width / 2, maxf(width / 2, END - width / 2))
-	$Camera.position.x = center
-	# Keep the summit visible without following every jump on flat ground.
-	var climb := clampf((cube.position.x - 4210) / 710, 0, 1)
-	var descent := clampf((5860 - cube.position.x) / 500, 0, 1)
-	$Camera.position.y = 360 - 246 * minf(climb, descent)
-	$Sky/Vista.scroll = center - width / 2
+	if not surfaced and cube.position.y > FLOOR:
+		machines.check_hazards(cube)
+		if cube.position.x >= Mine.LIFT + cube.side / 2 and cube.is_on_floor():
+			riding = true
+			_ride_start = cube.position.x
+			cube.velocity = Vector2.ZERO
+			cube.set_physics_process(false)
+	_track_camera()
 	hud.progress = clampf(cube.position.x / GOAL, 0, 1)
-	if cube.position.x >= GOAL:
+	if surfaced and cube.position.x >= GOAL:
 		finished = true
 		hud.finished = true
 		for actor in food + enemies + [cube]:
 			actor.set_physics_process(false)
 
 
+func _ride(delta: float) -> void:
+	_ride_time += delta
+	var center := (Mine.LIFT + Mine.EXIT) * 0.5
+	cube.position.x = lerpf(_ride_start, center, smoothstep(0, 0.55, _ride_time))
+	machines.deck = lerpf(Mine.BOTTOM, FLOOR, smoothstep(0.55, 4.0, _ride_time))
+	cube.position.y = machines.deck - cube.side / 2
+	cube.queue_redraw()
+	if _ride_time >= 4.0:
+		_solid(Rect2(Mine.LIFT, FLOOR, Mine.EXIT - Mine.LIFT, 36))
+		surfaced = true
+		riding = false
+		cube.set_physics_process(true)
+
+
+func _track_camera() -> void:
+	var width := get_viewport_rect().size.x
+	var center := clampf(cube.position.x + width * 0.19, width / 2, maxf(width / 2, END - width / 2))
+	var climb := clampf((cube.position.x - 4210) / 710, 0, 1)
+	var descent := clampf((5860 - cube.position.x) / 500, 0, 1)
+	# Follow only the descent in the shaft, not each subsequent jump.
+	if riding or surfaced:
+		_depth = machines.deck - FLOOR
+	elif cube.position.x >= Mine.DROP:
+		_depth = maxf(_depth, cube.position.y + cube.side / 2 - FLOOR)
+	var rise := smoothstep(10000, 10850, cube.position.x) * (1 - smoothstep(11150, 11600, cube.position.x))
+	var camera_y := 360 + _depth - 246 * minf(climb, descent) - 145 * rise
+	var headroom := cube.position.y - cube.side * 0.65 + 238
+	$Camera.position = Vector2(center, minf(camera_y, headroom))
+	$Sky/Vista.scroll = center - width / 2
+	var mix := smoothstep(40, 920, _depth)
+	$Daybreak.volume_db = -11 + linear_to_db(maxf(0.0001, 1.0 - mix))
+	$Depths.volume_db = -10 + linear_to_db(maxf(0.0001, mix))
+
+
 func _draw() -> void:
 	for rect in WALLS + STEPS + LEDGES:
 		draw_rect(rect, Color("25415a"))
 		draw_rect(rect.grow(-4), Color("326079"))
+		if rect.size.y > 600:
+			draw_rect(Rect2(rect.position + Vector2.DOWN * 120, rect.size - Vector2.DOWN * 120), Color("181b30"))
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 14)), Color("4bd5a0"))
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 5)), Color("d5fc93"))
 		for x in range(int(rect.position.x) + 12, int(rect.end.x) - 8, 35):

@@ -74,6 +74,18 @@ func _run() -> void:
 	for frame in 3:
 		await physics_frame
 	_check(cube.side < before and cube.immunity > 0, "Side contact failed")
+	_touch(0, buttons[1], false)
+	cube.immunity = 0
+	cube.position = Vector2(8060, level.Mine.BOTTOM - cube.side / 2)
+	cube.velocity = Vector2.ZERO
+	await physics_frame
+	await physics_frame
+	_check(cube.immunity > 0, "Saw failed to damage cube")
+	_check(level.get_node("Depths").volume_db > level.get_node("Daybreak").volume_db,
+			"Underground music did not take over")
+	before = cube.side
+	cube.eat(120)
+	_check(is_equal_approx(cube.side - before, 120 * cube.growth_per_pixel), "Large pickup growth")
 	level.free()
 
 	level = Level.instantiate()
@@ -81,8 +93,12 @@ func _run() -> void:
 	_touch(0, buttons[1], true)
 	var landed_on_ledge := false
 	var reached_summit := false
-	for frame in 1500:
+	var entered_mine := false
+	var rode_lift := false
+	for frame in 4500:
 		await physics_frame
+		entered_mine = entered_mine or level.cube.position.y > 1450
+		rode_lift = rode_lift or (level.riding and level.machines.deck < 1200)
 		if level.finished:
 			break
 		if level.cube.is_on_floor():
@@ -95,6 +111,9 @@ func _run() -> void:
 			level.cube.request_jump()
 	_check(landed_on_ledge, "Never landed on a platform")
 	_check(reached_summit, "Never climbed the staircase")
+	_check(entered_mine and rode_lift and level.surfaced, "Expected mine traversal and lift to surface")
+	_check(level.get_node("Daybreak").volume_db > level.get_node("Depths").volume_db,
+			"Surface music did not return")
 	_check(level.finished, "Could not reach finish using movement and jump")
 	print("Final x: ", level.cube.position.x, " | shapes: ", level.collected, " | failures: ", errors)
 	level.free()

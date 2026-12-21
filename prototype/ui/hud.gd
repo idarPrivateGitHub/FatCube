@@ -84,7 +84,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.09, 0.21, 0.64))
 		var mid := size / 2
 		draw_rect(Rect2(mid - Vector2(240, 130), Vector2(480, 260)), INK)
-		_label(mid + Vector2(-150, -51), "Garden cleared!", 37, GOLD)
+		_label(mid + Vector2(-150, -51), "Mine escaped!", 37, GOLD)
 		_label(mid + Vector2(-149, 0), "%d / %d shapes    •    %d px" % [collected, total, roundi(side)], 25)
 		draw_rect(Rect2(mid + Vector2(-110, 25), Vector2(220, 62)), GOLD)
 		_label(mid + Vector2(-71, 64), "PLAY AGAIN", 23, INK)

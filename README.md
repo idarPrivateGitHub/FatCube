@@ -1,7 +1,8 @@
 # FatCube
 
 An Android-first 2D platformer. Roll through the garden, eat shapes, and reach
-the red flag. The upper route is optional. Can you find all 27 shapes?
+the red flag. Follow the arrows down the mine shaft and ride the lift back
+to daylight. Can you find all 43 shapes?
 
 ## Play
 
@@ -22,10 +23,13 @@ Jump through a platform from below to land on top. Walls are solid. Each shape
 adds 12% of its diameter to the cube's side length. Land on a monster to bounce
 and remove it. Side contact costs 10 pixels (minimum size 48), with brief
 protection from repeated hits. The progress bar tracks distance, not pickups.
-At about two-thirds progress, climb three steps to a guarded summit. Watch
-the faster patrols on the descent and time your jump over the last wall.
-The flag is 6,628 pixels from spawn (about 19 seconds at full speed without
-stopping). Small shapes make higher pops; stomps play a separate rising chord.
+Climb the steps to the guarded summit, then descend into the mine just before
+halfway. Jump over spinning saws (they cannot be stomped). When a red light
+fills a press lane, wait for the press to slam and retract before crossing.
+The largest star adds 14.4 pixels compared with 3.36 for the smallest circle.
+Roll fully onto the striped lift and it will automatically carry you up.
+The flag is 14,388 horizontal pixels from spawn. At 350 px/s, allow at least
+45 seconds including the lift ride, plus time for obstacles and exploration.
 
 ## Two projects, one repository
 
@@ -40,8 +44,10 @@ rather than making the final game depend on experimental code.
 | `levels/garden.tscn` | Main scene. Select **Cube** in the Inspector to tune speed, jump speed, gravity and growth. |
 | `levels/garden.gd` | Level layout, walls, one-way ledges, pickup and patrol positions, contact rules and finish line. Coordinates are in pixels; Y increases downwards. |
 | `levels/sky.gd` | Layered scrolling scenery. |
+| `levels/mine.gd` | Shaft, tunnel geometry, bridges, beams, lights and lift rails. |
+| `levels/machinery.gd` | Saw and press timing, hazard contact, flickering torches and lift deck. |
 | `actors/cube.gd` | Movement, jump buffering, size and hit response. Tune **Jiggle Strength** on Cube (0 disables it). Squash, stretch and spin are visual only. |
-| `audio/` | Pickup and stomp WAVs. Adjust volume on the corresponding audio players in the Garden scene. |
+| `audio/` | Pickup and stomp WAVs and two original looping Ogg tracks. `garden.gd` crossfades Daybreak and Depths by camera depth. |
 | `actors/food.gd`, `actors/monster.gd` | Shape art, bobbing, enemy appearance and patrol. |
 | `ui/hud.gd` | Multitouch, keyboard, counters and replay controls. |
 
@@ -72,4 +78,5 @@ godot --headless --fixed-fps 60 --script tests/play.gd
 ```
 
 The test drives the scene with touch events, checks wall collision, growth,
-jumping, stomping and damage, then runs a second traversal to the flag.
+jumping, stomping, hazards and music transitions, then traverses the mine
+and rides the lift to reach the flag.
