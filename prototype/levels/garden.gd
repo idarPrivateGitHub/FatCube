@@ -4,6 +4,9 @@ const Food = preload("res://actors/food.gd")
 const Monster = preload("res://actors/monster.gd")
 const Cube = preload("res://actors/cube.gd")
 const HUD = preload("res://ui/hud.gd")
+const BANK := preload("res://art/bank.webp")
+const IVY := preload("res://art/ivy.webp")
+const NEAR := preload("res://art/near.webp")
 const FLOOR := 546
 const Mine = preload("res://levels/mine.gd")
 const GOAL := 14500
@@ -234,6 +237,8 @@ func _track_camera() -> void:
 	var headroom := cube.position.y - cube.side * 0.65 + 238
 	$Camera.position = Vector2(center, minf(camera_y, headroom))
 	$Sky/Vista.scroll = center - width / 2
+	$Sky/Vista.elevation = 360 - $Camera.position.y
+	$Sky.visible = _depth < 880
 	var mix := smoothstep(40, 920, _depth)
 	$Daybreak.volume_db = -11 + linear_to_db(maxf(0.0001, 1.0 - mix))
 	$Depths.volume_db = -10 + linear_to_db(maxf(0.0001, mix))
@@ -241,17 +246,29 @@ func _track_camera() -> void:
 
 func _draw() -> void:
 	for rect in WALLS + STEPS + LEDGES:
-		draw_rect(rect, Color("25415a"))
-		draw_rect(rect.grow(-4), Color("326079"))
-		if rect.size.y > 600:
-			draw_rect(Rect2(rect.position + Vector2.DOWN * 120, rect.size - Vector2.DOWN * 120), Color("181b30"))
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 14)), Color("4bd5a0"))
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 5)), Color("d5fc93"))
-		for x in range(int(rect.position.x) + 12, int(rect.end.x) - 8, 35):
-			draw_circle(Vector2(x, rect.position.y + 21), 3, Color("1d3d59"))
-			if rect.size.y > 60:
-				draw_line(Vector2(x, rect.position.y + 48), Vector2(x + 13, rect.position.y + 35), Color("41738c"), 5)
+		_draw_bank(rect)
+	for x in range(0, Mine.DROP - 340, 490):
+		var h := 146 + sin(x) * 38
+		draw_texture_rect(NEAR, Rect2(x - 64, FLOOR + 170 - h, 330, 240), false, Color("464837"))
 	draw_line(Vector2(GOAL, FLOOR), Vector2(GOAL, 300), Color("203457"), 9)
 	draw_colored_polygon(PackedVector2Array([Vector2(GOAL, 302), Vector2(GOAL + 120, 343), Vector2(GOAL, 382)]), Color("ff5c57"))
 	draw_circle(Vector2(GOAL, 296), 12, Color("ffc94e"))
 	draw_string(ThemeDB.fallback_font, Vector2(GOAL + 15, 350), "FINISH", HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
+
+
+func _draw_bank(rect: Rect2) -> void:
+	# The walkable lip is at row 77 of the illustration. Crop instead of stretching it.
+	draw_rect(rect, Color("111419"))
+	var height := minf(rect.size.y, 220)
+	var x := rect.position.x
+	while x < rect.end.x:
+		var span := minf(900, rect.end.x - x)
+		var start := fmod(x * 1.37, BANK.get_width() - span * 1.6)
+		var source := Rect2(start, 29, span * 1.6, height * 1.6 + 48)
+		draw_texture_rect_region(BANK, Rect2(x, rect.position.y - 30, span, height + 30), source)
+		x += span
+	draw_line(rect.position, rect.position + Vector2.RIGHT * rect.size.x, Color("ffdf85ad"), 2)
+	if rect in LEDGES:
+		var start := fmod(rect.position.x, IVY.get_width() - rect.size.x * 2)
+		draw_texture_rect_region(IVY, Rect2(rect.position.x, rect.end.y - 7, rect.size.x, 89),
+				Rect2(start, 0, rect.size.x * 2, 230))

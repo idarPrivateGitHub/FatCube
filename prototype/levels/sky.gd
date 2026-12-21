@@ -1,49 +1,61 @@
 extends Node2D
 
-var scroll := 0.0:
-	set(value):
-		if scroll != value:
-			scroll = value
-			queue_redraw()
+const VALLEY := preload("res://art/valley.webp")
+const OAK := preload("res://art/oak.webp")
+const GATE := preload("res://art/gate.webp")
+const FERN := preload("res://art/fern.webp")
+const MIST := preload("res://art/mist.webp")
+const LIGHT := preload("res://art/light.png")
+
+var scroll := 0.0
+var elevation := 0.0
+var _time := 0.0
 
 
-func _ready() -> void:
-	get_viewport().size_changed.connect(queue_redraw)
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
 
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	var horizon := Color("ffdfaa")
-	var zenith := Color("4985bd")
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]),
-			PackedColorArray([zenith, zenith, horizon, horizon]))
-	for r in 12:
-		draw_circle(Vector2(size.x * 0.75, 176), 215 - r * 11, Color(1, 0.9, 0.61, 0.06))
-	draw_circle(Vector2(size.x * 0.75, 176), 74, Color("fff5ba"))
-	for i in range(-1, ceili(size.x / 430) + 3):
-		var p := Vector2(i * 430 + 120 - fmod(scroll * 0.12, 430), 140 + (i % 2) * 75)
-		for j in 3:
-			draw_circle(p + Vector2(j * 38, 0), 42 if j == 1 else 25, Color("fff0d4"))
-	for layer in 2:
-		var spacing := 310 - 90 * layer
-		var offset := scroll * (0.22 + 0.18 * layer)
-		var c := Color("84b5bd") if layer == 0 else Color("3d8b97")
-		for i in range(floori(offset / spacing) - 1, ceili((offset + size.x) / spacing) + 2):
-			var peak := Vector2(i * spacing - offset, 286 + sin(i * 17.0) * 65 + layer * 115)
-			var left := Vector2(peak.x - spacing, size.y)
-			var right := Vector2(peak.x + spacing, size.y)
-			draw_colored_polygon(PackedVector2Array([left, peak, right]), c)
-			draw_colored_polygon(PackedVector2Array([peak, right, Vector2(peak.x + 50, size.y)]), c.darkened(0.07))
-			if layer == 0:
-				var base_center := left.lerp(right, 0.5)
-				draw_colored_polygon(PackedVector2Array([peak, peak.lerp(right, 0.2),
-						peak.lerp(base_center, 0.11), peak.lerp(left, 0.16)]), Color("e2efe4"))
-	for i in range(-1, ceili(size.x / 66) + 2):
-		var foot := Vector2(i * 66 - fmod(scroll * 0.62, 66), size.y * 0.86)
-		var height := 130 + sin((i + floorf(scroll * 0.62 / 66)) * 4) * 42
-		for j in 3:
-			var base := foot - Vector2(0, height * j * 0.25)
-			var w := 62 - j * 12
-			draw_colored_polygon(PackedVector2Array([base - Vector2(w, 0),
-					base - Vector2(0, height * 0.58), base + Vector2(w, 0)]), Color("266579"))
-	draw_rect(Rect2(0, size.y * 0.86, size.x, size.y * 0.14), Color("266579"))
+	var span := maxf(size.x + 570, size.y * 1.8)
+	var travel := 92 + minf(scroll * 0.064, 478)
+	var top := (size.y - span * 2 / 3) * 0.49 + elevation * 0.13
+	draw_texture_rect(VALLEY, Rect2(-travel, top, span, span * 2 / 3), false, Color("e6dfcf"))
+
+	var base := size.y * 0.86 + elevation * 0.38
+	for i in range(-1, ceili(size.x / 1590) + 1):
+		var x := 1590 * i + 935 - fmod(scroll * 0.32, 1590)
+		draw_texture_rect(GATE, Rect2(x, base - 482, 550, 490), false, Color(0.77, 0.78, 0.64, 0.72))
+	for i in range(-1, ceili(size.x / 1520) + 2):
+		var x := 1520 * i - 395 - fmod(scroll * 0.55, 1520)
+		draw_texture_rect(OAK, Rect2(x, base - 866, 1020, 875), false, Color("aab298"))
+
+	for i in range(-1, ceili(size.x / 720) + 1):
+		var x := i * 720 - fmod(scroll * 0.41 + _time * 13, 720)
+		draw_texture_rect(MIST, Rect2(x, base - 290, 1130, 315), false, Color(1, 0.9, 0.63, 0.58))
+	var drift := scroll * 0.82
+	for i in range(floori(drift / 310) - 2, ceili((size.x + drift) / 310) + 1):
+		var x := 310 * i - drift + 82 * sin(i * 14.7)
+		var h := 169 + 54 * sin(i * 4.5 + 1.6)
+		var w := h * (1.42 if i % 2 == 0 else -1.42)
+		draw_texture_rect(FERN, Rect2(x, base - h, w, h * 1.12), false, Color("9b9952bb"))
+
+	# Feather each shaft across its width and fade it before the playing surface.
+	for i in 5:
+		var x := size.x * (0.19 + 0.18 * i) - fmod(scroll * 0.03, 330) + 15 * sin(_time * 0.26 + i)
+		var w := 24 + i * 11
+		var lit := Color(1, 0.93, 0.67, 0.16)
+		var clear := Color(1, 0.93, 0.67, 0)
+		for s in [-1, 1]:
+			draw_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + s * w, 0),
+					Vector2(x - 300 + 2 * s * w, base), Vector2(x - 300, base)]),
+					PackedColorArray([lit, clear, clear, clear]))
+	for i in 65:
+		var x := fposmod(i * 397.7 - scroll * 0.74 + sin(_time + i) * 14, size.x)
+		var y := fposmod(i * 211.3 - _time * (7 + i % 10), size.y)
+		var p := Vector2(x, y)
+		var glow := 0.58 + 0.35 * sin(_time * 1.7 + i)
+		draw_texture_rect(LIGHT, Rect2(p - Vector2.ONE * 9, Vector2.ONE * 18), false, Color(1, 0.74, 0.26, glow))
+		draw_circle(p, 1.0 + 0.4 * (i % 3), Color(1, 1, 0.76, glow))

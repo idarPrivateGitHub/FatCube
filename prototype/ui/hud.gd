@@ -3,8 +3,8 @@ extends Node2D
 signal jump
 signal restart
 
-const INK := Color("202449")
-const GOLD := Color("ffe274")
+const INK := Color("0c181bce")
+const GOLD := Color("ffda82")
 const RADIUS := 60.0
 var side := 48.0
 var collected := 0
@@ -12,6 +12,12 @@ var total := 0
 var progress := 0.0
 var finished := false
 var _touches := {}
+var _counter := StyleBoxFlat.new()
+
+
+func _ready() -> void:
+	_counter.bg_color = INK
+	_counter.set_corner_radius_all(25)
 
 
 func _centers() -> Array[Vector2]:
@@ -73,13 +79,17 @@ func _label(at: Vector2, text: String, size := 23, color := Color.WHITE) -> void
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	draw_rect(Rect2(44, 30, 374, 62), INK)
-	_label(Vector2(63, 70), "FATCUBE", 24, GOLD)
-	_label(Vector2(197, 70), "%02d / %02d     %d px" % [collected, total, roundi(side)])
-	draw_rect(Rect2(455, 55, size.x - 625, 13), INK)
-	draw_rect(Rect2(455, 55, (size.x - 625) * progress, 13), GOLD)
-	draw_circle(Vector2(size.x - 74, 62), 39, INK)
-	_label(Vector2(size.x - 101, 68), "RESET", 17)
+	draw_style_box(_counter, Rect2(41, 33, 236, 50))
+	draw_colored_polygon(PackedVector2Array([Vector2(67, 45), Vector2(76, 58),
+			Vector2(67, 71), Vector2(58, 58)]), GOLD)
+	_label(Vector2(87, 66), "%02d / %02d    %d px" % [collected, total, roundi(side)], 21)
+	draw_rect(Rect2(313, 56, size.x - 460, 5), INK)
+	draw_rect(Rect2(313, 56, (size.x - 460) * progress, 5), GOLD)
+	draw_circle(Vector2(313 + (size.x - 460) * progress, 58), 6, GOLD)
+	draw_circle(Vector2(size.x - 74, 62), 34, INK)
+	draw_arc(Vector2(size.x - 74, 62), 15, -PI * 0.74, PI * 0.95, 32, Color.WHITE, 3, true)
+	draw_polyline(PackedVector2Array([Vector2(size.x - 85, 41), Vector2(size.x - 87, 53),
+			Vector2(size.x - 76, 54)]), Color.WHITE, 3, true)
 	if finished:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.09, 0.21, 0.64))
 		var mid := size / 2
@@ -93,10 +103,10 @@ func _draw() -> void:
 	for i in centers.size():
 		var center := centers[i]
 		var active := _touches.values().has(i)
-		draw_circle(center, RADIUS, INK)
-		draw_circle(center, RADIUS - 5, GOLD if active else Color("466187"))
+		draw_circle(center, RADIUS - 4, GOLD if active else Color("0c161a77"))
+		draw_arc(center, RADIUS - 4, 0, TAU, 64, Color("fff0b699"), 2, true)
 		var dir := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP][i] as Vector2
 		var tip := center + dir * 23
 		var wing := dir.orthogonal() * 23
 		var tail := center - dir * 13
-		draw_polyline(PackedVector2Array([tail + wing, tip, tail - wing]), INK if active else Color.WHITE, 10, true)
+		draw_polyline(PackedVector2Array([tail + wing, tip, tail - wing]), INK if active else Color("fff8dfde"), 6, true)

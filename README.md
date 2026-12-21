@@ -1,6 +1,6 @@
 # FatCube
 
-An Android-first 2D platformer. Roll through the garden, eat shapes, and reach
+An Android-first 2D platformer. Roll through the Sunken Orchard, eat shapes, and reach
 the red flag. Follow the arrows down the mine shaft and ride the lift back
 to daylight. Can you find all 43 shapes?
 
@@ -17,7 +17,7 @@ to daylight. Can you find all 43 shapes?
 | --- | --- | --- |
 | Move and roll | Hold left or right | A/D or arrows |
 | Jump and spin | Tap up while moving | Space, W or up |
-| Restart | Reset / Play Again | R |
+| Restart | Circular arrow / Play Again | R |
 
 Jump through a platform from below to land on top. Walls are solid. Each shape
 adds 12% of its diameter to the cube's side length. Land on a monster to bounce
@@ -43,7 +43,8 @@ rather than making the final game depend on experimental code.
 | --- | --- |
 | `levels/garden.tscn` | Main scene. Select **Cube** in the Inspector to tune speed, jump speed, gravity and growth. |
 | `levels/garden.gd` | Level layout, walls, one-way ledges, pickup and patrol positions, contact rules and finish line. Coordinates are in pixels; Y increases downwards. |
-| `levels/sky.gd` | Layered scrolling scenery. |
+| `levels/sky.gd` | Orchard parallax, drifting mist, sunlight and pollen. |
+| `art/` | Layer textures and the animated ruby shader. The mossy walking surface in `bank.webp` is at row 77. Keep that alignment when replacing the texture. |
 | `levels/mine.gd` | Shaft, tunnel geometry, bridges, beams, lights and lift rails. |
 | `levels/machinery.gd` | Saw and press timing, hazard contact, flickering torches and lift deck. |
 | `actors/cube.gd` | Movement, jump buffering, size and hit response. Tune **Jiggle Strength** on Cube (0 disables it). Squash, stretch and spin are visual only. |
@@ -51,7 +52,7 @@ rather than making the final game depend on experimental code.
 | `actors/food.gd`, `actors/monster.gd` | Shape art, bobbing, enemy appearance and patrol. |
 | `ui/hud.gd` | Multitouch, keyboard, counters and replay controls. |
 
-Level geometry and art are drawn at runtime. Run with **F5** to preview layout
+Godot imports the artwork on first open. The level assembles at runtime, so press **F5** to preview layout
 changes. Start with the default **350 px/s**; changing speed or jump height
 can make the upper route harder. The current build has no bosses or weapons.
 

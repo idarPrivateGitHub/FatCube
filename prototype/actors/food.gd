@@ -1,7 +1,8 @@
 extends Node2D
 
 enum Kind { CIRCLE, STAR, CYLINDER, CUBE, TRAPEZOID }
-const COLORS := ["4decff", "ffcf36", "bd8aff", "8beb58", "ff91c7"]
+const COLORS := ["51ffe2", "ffbc20", "d8a1ff", "aafa55", "ff8896"]
+const LIGHT := preload("res://art/light.png")
 var kind: Kind
 var diameter: float
 var rest_y: float
@@ -23,10 +24,10 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var c := Color(COLORS[kind])
-	var ink := Color("322458")
+	var ink := Color("342438")
 	var points := PackedVector2Array()
 	var r := diameter / 2
-	draw_circle(Vector2.ZERO, r + 9, Color(1, 1, 0.86, 0.35))
+	draw_texture_rect(LIGHT, Rect2(-3*r, -3*r, 6*r, 6*r), false, c)
 	match kind:
 		Kind.STAR:
 			for i in 10:
@@ -44,8 +45,14 @@ func _draw() -> void:
 		Kind.TRAPEZOID:
 			points = PackedVector2Array([Vector2(-0.53, -0.8)*r, Vector2(0.53, -0.8)*r, Vector2(1, 0.8)*r, Vector2(-1, 0.8)*r])
 	draw_colored_polygon(points, c)
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		var facet := c.darkened(0.32) if a.y + b.y > 0 else c.lightened(0.4)
+		draw_polygon(PackedVector2Array([Vector2.ZERO, a, b]), PackedColorArray([c, facet, c]))
 	points.append(points[0])
-	draw_polyline(points, ink, 3, true)
+	draw_polyline(points, ink, 4, true)
+	draw_polyline(points, Color("fff2ad"), 1.8, true)
 	if kind == Kind.CYLINDER:
 		draw_polyline(points.slice(0, 13) * Transform2D(0, Vector2.DOWN * 1.4 * r), ink, 2)
 	if kind == Kind.CUBE:

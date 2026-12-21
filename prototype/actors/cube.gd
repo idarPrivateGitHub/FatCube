@@ -9,6 +9,8 @@ signal size_changed(side: float)
 @export_range(0.0, 1.5, 0.05) var jiggle_strength := 1.0
 const START := 48.0
 const GRACE := 0.105
+const LIGHT := preload("res://art/light.png")
+const RUBY := preload("res://art/ruby.gdshader")
 
 var side := START
 var direction := 0.0
@@ -22,6 +24,8 @@ var _pulse := 0.0
 var _squash := 0.0
 var _spring_speed := 0.0
 var _box := RectangleShape2D.new()
+var _ruby := Sprite2D.new()
+var _glass := ShaderMaterial.new()
 
 
 func _ready() -> void:
@@ -29,6 +33,10 @@ func _ready() -> void:
 	_box.size = Vector2.ONE * side
 	collider.shape = _box
 	add_child(collider)
+	_glass.shader = RUBY
+	_ruby.material = _glass
+	_ruby.texture = LIGHT
+	add_child(_ruby)
 
 
 func request_jump() -> void:
@@ -115,28 +123,23 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if immunity > 0 and int(immunity * 12) % 2:
+	_ruby.visible = immunity <= 0 or int(immunity * 12) % 2 == 0
+	if not _ruby.visible:
 		return
 	var r := side / 2
 	var stretch := absf(sin(_turn)) + absf(cos(_turn))
 	var width := 1.0 + jiggle_strength * _squash
 	var offset := Vector2.UP * r * (stretch / width - 1) if is_on_floor() else Vector2.ZERO
 	var pose := Transform2D(0, Vector2(width, 1.0 / width) * side / START, 0, offset)
-	draw_set_transform_matrix(pose.rotated_local(_turn))
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(9)
-	style.set_border_width_all(3)
-	style.border_color = Color("291833")
-	style.bg_color = Color("bb254a")
-	draw_style_box(style, Rect2(-24, -24, 48, 48))
-	style.bg_color = Color("ff543c")
-	style.set_border_width_all(0)
-	draw_style_box(style, Rect2(-21, -21, 39, 36))
-	draw_colored_polygon(PackedVector2Array([Vector2(-20, -13), Vector2(-14, -20),
-			Vector2(11, -20), Vector2(-20, 9)]), Color("ff8951"))
-	draw_polyline(PackedVector2Array([Vector2(-16, -6), Vector2(-16, -14),
-			Vector2(-13, -16), Vector2(-4, -16)]), Color("ffe799"), 3, true)
-	draw_line(Vector2(5, 18), Vector2(14, 18), Color("fb7065"), 2)
+	var mass := clampf((side - START) / 220, 0, 1)
+	_glass.set_shader_parameter("mass", mass)
+	_ruby.transform = pose.rotated_local(_turn).scaled_local(Vector2.ONE * START / LIGHT.get_width())
+	var glow := side * 1.75 + _pulse * 90
+	draw_texture_rect(LIGHT, Rect2(offset - Vector2.ONE * glow, Vector2.ONE * 2 * glow),
+			false, Color(1, 0.075, 0.012, 0.74 + mass * 0.23))
+	if is_on_floor():
+		draw_texture_rect(LIGHT, Rect2(-side * 1.35, r - side * 0.25, side * 2.7, side * 0.58),
+				false, Color(1, 0.16, 0.05, 0.95))
 	if _pulse > 0:
 		draw_set_transform_matrix(pose)
 		draw_arc(Vector2.ZERO, 48 - _pulse * 110, 0, TAU, 36, Color(1, 1, 1, _pulse * 5), 3)
