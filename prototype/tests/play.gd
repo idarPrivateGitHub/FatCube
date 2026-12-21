@@ -35,8 +35,16 @@ func _run() -> void:
 	_check(cube.position.x < 100, "Left control did not move the cube")
 	_touch(0, buttons[0], false)
 	_touch(0, buttons[1], true)
+	var heard_pickup := false
+	var saw_squash := false
+	var saw_rebound := false
 	for frame in 95:
 		await physics_frame
+		heard_pickup = heard_pickup or level.get_node("Pickup").playing
+		saw_squash = saw_squash or cube._squash > 0.05
+		saw_rebound = saw_rebound or (saw_squash and cube._squash < -0.02)
+	_check(heard_pickup, "No sound on pickup")
+	_check(saw_rebound, "Pickup should squash and rebound")
 	_check(level.collected == 2 and is_equal_approx(cube.side, 48 + (28 + 34) * cube.growth_per_pixel),
 			"Opening pickups did not grow cube in proportion to diameter")
 	_check(absf(cube.position.x + cube.side / 2 - 535) < 1, "Wall did not stop player")
@@ -51,12 +59,14 @@ func _run() -> void:
 	_check(cube.position.y < 400 and cube.position.x > 535, "Simultaneous jump and move failed")
 	_touch(0, buttons[1], false)
 	var before: float = cube.side
+	var count_before: int = level.enemies.size()
 	var enemy = level.enemies.front()
 	cube.position = enemy.position - Vector2(0, 92)
 	cube.velocity = Vector2.DOWN * 300
 	for frame in 10:
 		await physics_frame
-	_check(level.enemies.size() == 4 and cube.velocity.y < 0, "Stomp did not bounce")
+	_check(level.enemies.size() == count_before - 1 and cube.velocity.y < 0, "Stomp did not bounce")
+	_check(level.get_node("Stomp").playing, "No sound on stomp")
 	_check(cube.side == before, "Stomp damaged cube")
 	enemy = level.enemies.front()
 	cube.position = enemy.position - Vector2(40, 12)
@@ -70,17 +80,25 @@ func _run() -> void:
 	root.add_child(level)
 	_touch(0, buttons[1], true)
 	var landed_on_ledge := false
+	var reached_summit := false
 	for frame in 1500:
 		await physics_frame
 		if level.finished:
 			break
 		if level.cube.is_on_floor():
 			var feet: float = level.cube.position.y + level.cube.side / 2
+			if absf(feet - level.STEPS[2].position.y) < 1:
+				reached_summit = true
 			for ledge in level.LEDGES:
 				if absf(feet - ledge.position.y) < 1:
 					landed_on_ledge = true
 			level.cube.request_jump()
 	_check(landed_on_ledge, "Never landed on a platform")
+	_check(reached_summit, "Never climbed the staircase")
 	_check(level.finished, "Could not reach finish using movement and jump")
 	print("Final x: ", level.cube.position.x, " | shapes: ", level.collected, " | failures: ", errors)
+	level.free()
+	# Fixed-FPS simulations can finish before the real-time audio mixer drains.
+	OS.delay_msec(150)
+	await process_frame
 	quit(1 if errors else 0)

@@ -6,6 +6,7 @@ signal size_changed(side: float)
 @export var jump_speed := 735.0
 @export var gravity := 1730.0
 @export var growth_per_pixel := 0.12
+@export_range(0.0, 1.5, 0.05) var jiggle_strength := 1.0
 const START := 48.0
 const GRACE := 0.105
 
@@ -18,6 +19,8 @@ var _turn := 0.0
 var _facing := 1
 var _pending := 0.0
 var _pulse := 0.0
+var _squash := 0.0
+var _spring_speed := 0.0
 var _box := RectangleShape2D.new()
 
 
@@ -33,11 +36,13 @@ func request_jump() -> void:
 
 
 func bounce() -> void:
+	_spring_speed += 7.0
 	velocity.y = -jump_speed * 0.76
 	_grace = 0.0
 
 
 func eat(diameter: float) -> void:
+	_spring_speed += diameter * 0.115
 	_pending += diameter * growth_per_pixel
 	_pulse = 0.18
 	_apply_growth()
@@ -85,11 +90,19 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, direction * move_speed, delta * 3200)
 	velocity.y += gravity * delta
 	if _queued_jump > 0 and _grace > 0:
+		_spring_speed -= 5.0
 		velocity.y = -jump_speed
 		_grace = 0
 		_queued_jump = 0
 	_queued_jump -= delta
+	var grounded := is_on_floor()
+	var impact_speed := velocity.y
 	move_and_slide()
+	if not grounded and is_on_floor():
+		_spring_speed += clampf(impact_speed / 100.0, 0, 9)
+	# A damped spring deforms the drawing, never the physics body.
+	_spring_speed -= (480.0 * _squash + 13.0 * _spring_speed) * delta
+	_squash = clampf(_squash + _spring_speed * delta, -0.23, 0.27)
 	if absf(velocity.x) > 1:
 		_facing = signi(int(velocity.x))
 	if is_on_floor():
@@ -106,8 +119,10 @@ func _draw() -> void:
 		return
 	var r := side / 2
 	var stretch := absf(sin(_turn)) + absf(cos(_turn))
-	var offset := Vector2.UP * r * (stretch - 1) if is_on_floor() else Vector2.ZERO
-	draw_set_transform(offset, _turn, Vector2.ONE * side / START)
+	var width := 1.0 + jiggle_strength * _squash
+	var offset := Vector2.UP * r * (stretch / width - 1) if is_on_floor() else Vector2.ZERO
+	var pose := Transform2D(0, Vector2(width, 1.0 / width) * side / START, 0, offset)
+	draw_set_transform_matrix(pose.rotated_local(_turn))
 	var style := StyleBoxFlat.new()
 	style.set_corner_radius_all(9)
 	style.set_border_width_all(3)
@@ -115,7 +130,7 @@ func _draw() -> void:
 	style.bg_color = Color("ff6456")
 	draw_style_box(style, Rect2(-24, -24, 48, 48))
 	draw_line(Vector2(-13, -16), Vector2(10, -16), Color("ffaa74"), 4)
-	draw_set_transform(offset, 0, Vector2.ONE * side / START)
+	draw_set_transform_matrix(pose)
 	for x in [-8, 8]:
 		draw_circle(Vector2(x, -3), 5, Color.WHITE)
 		draw_circle(Vector2(x + _facing * 1.6, -3), 2.8, Color("201c40"))

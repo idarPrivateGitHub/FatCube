@@ -5,13 +5,19 @@ const Monster = preload("res://actors/monster.gd")
 const Cube = preload("res://actors/cube.gd")
 const HUD = preload("res://ui/hud.gd")
 const FLOOR := 546
-const GOAL := 4350
-const END := 4650
+const GOAL := 6740
+const END := GOAL + 300
+const STEPS := [
+	Rect2(4460, 446, 245, 100), Rect2(4705, 336, 220, 210),
+	Rect2(4925, 212, 520, 334),
+	Rect2(5445, 322, 205, 224), Rect2(5650, 446, 200, 100),
+]
 const WALLS := [
 	Rect2(0, FLOOR, END, 600),
 	Rect2(535, 464, 94, 82), Rect2(1210, 438, 108, 108),
 	Rect2(2040, 422, 102, 124), Rect2(2660, 454, 85, 92),
 	Rect2(3390, 428, 108, 118), Rect2(3900, 448, 90, 98),
+	Rect2(6150, 410, 105, 136),
 ]
 const LEDGES := [
 	Rect2(756, 368, 212, 31), Rect2(1450, 338, 195, 31),
@@ -30,7 +36,7 @@ var enemies: Array[Monster] = []
 
 
 func _ready() -> void:
-	for rect in WALLS:
+	for rect in WALLS + STEPS:
 		_solid(rect)
 	for rect in LEDGES:
 		_solid(rect, true)
@@ -57,14 +63,21 @@ func _ready() -> void:
 	_add_food(3685, 275, Food.Kind.STAR, 48)
 	_add_food(3950, 385, Food.Kind.CUBE, 44)
 	_add_food(4180, 293, Food.Kind.STAR, 56)
+	_add_food(4580, 382, Food.Kind.CIRCLE, 34)
+	_add_food(4815, 270, Food.Kind.CYLINDER, 40)
+	_add_food(5010, 145, Food.Kind.CUBE, 46)
+	_add_food(5240, 62, Food.Kind.STAR, 52)
+	_add_food(5545, 258, Food.Kind.TRAPEZOID, 42)
+	_add_food(5750, 382, Food.Kind.CIRCLE, 34)
+	_add_food(6200, 344, Food.Kind.CUBE, 48)
+	_add_food(6510, 394, Food.Kind.STAR, 56)
 	total = food.size()
 	for bounds in [Vector2(795, 1015), Vector2(1485, 1800), Vector2(2260, 2490),
 			Vector2(2890, 3220), Vector2(3600, 3790)]:
-		var enemy := Monster.new()
-		enemy.patrol = bounds
-		enemy.position = Vector2(bounds.x, FLOOR - Monster.HALF.y)
-		add_child(enemy)
-		enemies.append(enemy)
+		_patrol(bounds, FLOOR, 82)
+	_patrol(Vector2(5110, 5395), STEPS[2].position.y, 155)
+	_patrol(Vector2(5910, 6060), FLOOR, 165)
+	_patrol(Vector2(6350, 6630), FLOOR, 195)
 	hud.jump.connect(cube.request_jump)
 	hud.restart.connect(_restart)
 	cube.size_changed.connect(_update_size)
@@ -72,6 +85,15 @@ func _ready() -> void:
 	hud.total = total
 	# Run contact checks after the actors have moved.
 	process_physics_priority = 1
+
+
+func _patrol(bounds: Vector2, surface: float, speed: float) -> void:
+	var enemy := Monster.new()
+	enemy.patrol = bounds
+	enemy.speed = speed
+	enemy.position = Vector2(bounds.x, surface - Monster.HALF.y)
+	add_child(enemy)
+	enemies.append(enemy)
 
 
 func _solid(rect: Rect2, one_way := false) -> void:
@@ -110,6 +132,8 @@ func _physics_process(delta: float) -> void:
 	for item in food:
 		if bounds.grow(item.diameter * 0.45).has_point(item.position):
 			cube.eat(item.diameter)
+			$Pickup.pitch_scale = remap(item.diameter, 28, 56, 1.18, 0.9)
+			$Pickup.play()
 			collected += 1
 			hud.collected = collected
 			food.erase(item)
@@ -121,6 +145,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if cube.velocity.y > 0 and bounds.end.y - cube.velocity.y * delta <= top + 6:
 			cube.bounce()
+			$Stomp.play()
 			enemies.erase(enemy)
 			enemy.queue_free()
 			break
@@ -129,6 +154,10 @@ func _physics_process(delta: float) -> void:
 	var width := get_viewport_rect().size.x
 	var center := clampf(cube.position.x + width * 0.19, width / 2, maxf(width / 2, END - width / 2))
 	$Camera.position.x = center
+	# Keep the summit visible without following every jump on flat ground.
+	var climb := clampf((cube.position.x - 4210) / 710, 0, 1)
+	var descent := clampf((5860 - cube.position.x) / 500, 0, 1)
+	$Camera.position.y = 360 - 246 * minf(climb, descent)
 	$Sky/Vista.scroll = center - width / 2
 	hud.progress = clampf(cube.position.x / GOAL, 0, 1)
 	if cube.position.x >= GOAL:
@@ -139,7 +168,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	for rect in WALLS + LEDGES:
+	for rect in WALLS + STEPS + LEDGES:
 		draw_rect(rect, Color("25415a"))
 		draw_rect(rect.grow(-4), Color("326079"))
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 14)), Color("4bd5a0"))
